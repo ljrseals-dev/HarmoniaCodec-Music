@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse, math, os, pickle, struct, sys, time
 from dataclasses import dataclass
 import numpy as np
+from complex_spectrum import ComplexSpectrumCodec, ComplexSpectrumConfig
 
 
 class Mode:
@@ -492,7 +493,19 @@ class HarmoniaCodec:
         self.losses = LossBundle(self.cfg)
         self.otcfm = OTCFMRegularizer(self.cfg)
 
-    def encode(self, x, mode=Mode.GOOD):
+    def encode(self, x, mode=Mode.GOOD, complex_spectrum=False):
+        # Explicit opt-in reference mode; default RVQ behavior is unchanged.
+        if complex_spectrum:
+            t0 = time.perf_counter()
+            reference = ComplexSpectrumCodec(ComplexSpectrumConfig(
+                sample_rate=self.cfg.sr, n_fft=1024, hop_length=256
+            ))
+            packet = reference.encode(x)
+            packet["mode"] = "complex_spectrum"
+            packet["_n"] = len(x)
+            packet["encode_ms"] = (time.perf_counter() - t0) * 1000.0
+            return packet
+
         preset = MODE_PRESETS[mode]
         t0 = time.perf_counter()
         z = self.encoder.encode(x)
@@ -522,6 +535,15 @@ class HarmoniaCodec:
     def decode(self, enc, n_samples=None):
         t0 = time.perf_counter()
         mode = enc.get("mode", Mode.GOOD)
+        if mode == "complex_spectrum":
+            reference = ComplexSpectrumCodec(ComplexSpectrumConfig(
+                sample_rate=int(enc["sample_rate"]),
+                n_fft=int(enc["n_fft"]),
+                hop_length=int(enc["hop_length"]),
+            ))
+            y = reference.decode(enc)
+            enc["decode_ms"] = (time.perf_counter() - t0) * 1000.0
+            return y
         preset = MODE_PRESETS[mode]
         n_samples = n_samples or enc.get("_n", 0)
         stage_mask = (np.asarray(enc["stage_mask"])
