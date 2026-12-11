@@ -38,6 +38,8 @@ class ComplexRVQTests(unittest.TestCase):
         self.assertTrue(np.isfinite(decoded).all())
         rate = codec.bitrate(packet)
         self.assertGreater(rate["estimated_total_bps"], 0)
+        self.assertGreater(rate["serialized_bps"], 0)
+        self.assertGreater(rate["serialized_bytes"], 0)
         self.assertGreater(rate["payload_bits"], 0)
 
     def test_packed_bitstream_roundtrip_and_corruption_detection(self):
