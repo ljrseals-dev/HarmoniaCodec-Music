@@ -151,6 +151,7 @@ class ComplexSTFTRVQNN(nn.Module):
     def codebook_fingerprint(self):
         """Stable SHA-256 over configuration and learned codebook/window tensors."""
         import hashlib
+        import json
         digest = hashlib.sha256()
         digest.update(json.dumps(self.config_dict(), sort_keys=True,
                                  separators=(",", ":")).encode("utf-8"))
