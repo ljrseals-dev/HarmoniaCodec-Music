@@ -13,5 +13,15 @@ jobs:
       - run: python harmonia_signalgen.py
       - run: python -m unittest discover -s tests
       - run: python tools/model_status.py --no-fail
-      - run: python -m py_compile harmonia_synth.py train_codec_ae.py train_synth.py harmonia_neural.py complex_spectrum.py complex_rvq.py tools/benchmark_complex_rvq.py
+      - run: python -m py_compile harmonia_synth.py train_codec_ae.py train_synth.py harmonia_neural.py complex_spectrum.py complex_rvq.py complex_rvq_nn.py train_complex_rvq.py tools/benchmark_complex_rvq.py
 # Torch tests (streaming equivalence) are intentionally not run here: they currently fail by design (see TRAINING.md).
+
+  learned-complex-rvq:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy scipy
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m unittest discover -s tests -p 'test_complex_rvq_nn.py'

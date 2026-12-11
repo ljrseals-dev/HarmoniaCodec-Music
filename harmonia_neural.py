@@ -1336,3 +1336,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# Optional learned complex-domain quantizer (PyTorch research path).
+from complex_rvq_nn import ComplexSTFTRVQNN  # noqa: E402
