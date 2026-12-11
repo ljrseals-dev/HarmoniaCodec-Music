@@ -47,7 +47,7 @@ class ComplexSpectrumTests(unittest.TestCase):
 
     def test_harmonia_codec_opt_in_keeps_rvq_default(self):
         cfg = Config(sr=24000, latent_dim=64, codebook_dim=64,
-                     codebook_size=8, n_stages=2, n_experts=2)
+                     codebook_size=8, n_stages=12, n_experts=2)
         codec = HarmoniaCodec(cfg, seed=3)
         packet = codec.encode(self.audio, complex_spectrum=True)
         self.assertEqual(packet["mode"], "complex_spectrum")
