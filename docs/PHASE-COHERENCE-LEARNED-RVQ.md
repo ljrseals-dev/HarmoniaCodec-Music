@@ -24,12 +24,23 @@ python train_complex_rvq.py \
   --steps 20000 --batch 8 --device cuda
 ```
 
-The checkpoint contains a format version, config, CPU state dict, manifest
-hash, training-file hashes, held-out-file hash, seed, and step count. The
-adjacent `.eval.json` report binds the held-out metrics to the checkpoint
-hash. Load state dictionaries with PyTorch's safe `weights_only=True`
-loading path and validate the format/config before use; do not load untrusted
-pickle checkpoints.
+The checkpoint contains a format version, config, CPU state dict, codebook
+fingerprint, manifest hash, training-file hashes, held-out-file hash, seed,
+and step count. The adjacent `.eval.json` report binds the held-out metrics
+to the checkpoint hash. Use `load_complex_rvq_checkpoint()`; it requires
+PyTorch's safe `weights_only=True` loading path, validates the format/config,
+and checks the codebook fingerprint. There is no unsafe pickle fallback.
+
+## Packet path
+
+`encode_packet(audio)` produces a versioned packet with a JSON header and
+fixed-width packed codebook indices. The header binds configuration, batch,
+frame/sample dimensions, index width, and exact codebook fingerprint; the
+payload has a SHA-256 digest. `decode_packet(packet)` checks magic, schema,
+configuration, fingerprint, checksum, dimensions, payload length, and every
+index before reconstructing audio. This is a deterministic research packet,
+not entropy coding; packet overhead is included in its bytes but bitrate
+benchmarks and matched-rate RVQ comparisons remain separate work.
 
 ## Metrics and limitations
 

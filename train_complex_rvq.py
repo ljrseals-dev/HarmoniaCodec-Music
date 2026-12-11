@@ -108,6 +108,7 @@ def main():
         "format_version": ComplexSTFTRVQNN.FORMAT_VERSION,
         "config": model.config_dict(),
         "model_state": {k: v.detach().cpu() for k, v in model.state_dict().items()},
+        "codebook_fingerprint": model.codebook_fingerprint(),
         "manifest_sha256": sha256(manifest_path),
         "training_recording_sha256": [sha256(path) for path in train_paths],
         "heldout_recording_sha256": sha256(held_path),
