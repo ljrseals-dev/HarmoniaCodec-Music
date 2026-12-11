@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import struct
 from pathlib import Path
 from typing import Iterable
 
@@ -182,6 +183,85 @@ class ComplexRVQCodec:
         if len(audio) < n:
             audio = np.pad(audio, (0, n-len(audio)))
         return np.asarray(audio[:n], dtype=np.float32)
+
+    def serialize(self, packet: dict) -> bytes:
+        """Serialize a packet with fixed-width packed token indices and integrity hash."""
+        if packet.get("schema") != self.SCHEMA or packet.get("fingerprint") != self._fingerprint():
+            raise ValueError("packet does not belong to this trained codebook")
+        frames = int(packet["frames"])
+        bits = int(np.ceil(np.log2(self.config.codebook_size)))
+        token_matrix = np.stack([np.asarray(t, dtype=np.uint32)
+                                 for t in packet["tokens"]], axis=0)
+        if token_matrix.shape != (self.config.stages, frames):
+            raise ValueError("invalid token matrix shape")
+        if np.any(token_matrix >= self.config.codebook_size):
+            raise ValueError("token index outside codebook")
+        shifts = np.arange(bits - 1, -1, -1, dtype=np.uint32)
+        bit_matrix = ((token_matrix[..., None] >> shifts) & 1).astype(np.uint8)
+        payload = np.packbits(bit_matrix.reshape(-1), bitorder="big").tobytes()
+        header = {
+            "schema": self.SCHEMA,
+            "fingerprint": packet["fingerprint"],
+            "sample_rate": self.config.sample_rate,
+            "n_fft": self.config.n_fft,
+            "hop_length": self.config.hop_length,
+            "original_samples": int(packet["original_samples"]),
+            "frames": frames,
+            "stages": self.config.stages,
+            "codebook_size": self.config.codebook_size,
+            "index_bits": bits,
+            "payload_sha256": hashlib.sha256(payload).hexdigest(),
+        }
+        encoded_header = json.dumps(header, sort_keys=True, separators=(",", ":")).encode()
+        return struct.pack("<4sI", b"HCRV", len(encoded_header)) + encoded_header + payload
+
+    def deserialize(self, blob: bytes) -> dict:
+        if len(blob) < 8:
+            raise ValueError("truncated complex RVQ packet")
+        magic, header_len = struct.unpack("<4sI", blob[:8])
+        if magic != b"HCRV" or header_len <= 0 or 8 + header_len > len(blob):
+            raise ValueError("invalid complex RVQ packet header")
+        try:
+            header = json.loads(blob[8:8 + header_len].decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("invalid complex RVQ packet metadata") from exc
+        payload = blob[8 + header_len:]
+        if hashlib.sha256(payload).hexdigest() != header.get("payload_sha256"):
+            raise ValueError("complex RVQ payload checksum mismatch")
+        if header.get("schema") != self.SCHEMA:
+            raise ValueError("unsupported complex RVQ packet schema")
+        if header.get("fingerprint") != self._fingerprint():
+            raise ValueError("packet codebook fingerprint does not match loaded model")
+        if (header.get("sample_rate"), header.get("n_fft"), header.get("hop_length"),
+            header.get("stages"), header.get("codebook_size")) != (
+            self.config.sample_rate, self.config.n_fft, self.config.hop_length,
+            self.config.stages, self.config.codebook_size
+        ):
+            raise ValueError("packet configuration mismatch")
+        frames = int(header["frames"])
+        bits = int(header["index_bits"])
+        expected_bits = frames * self.config.stages * int(np.ceil(np.log2(self.config.codebook_size)))
+        if frames <= 0 or bits != int(np.ceil(np.log2(self.config.codebook_size))):
+            raise ValueError("invalid token bit dimensions")
+        if len(payload) != (expected_bits + 7) // 8:
+            raise ValueError("invalid complex RVQ payload length")
+        unpacked = np.unpackbits(np.frombuffer(payload, dtype=np.uint8), bitorder="big")[:expected_bits]
+        bit_groups = unpacked.reshape(self.config.stages, frames, bits).astype(np.uint32)
+        shifts = np.arange(bits - 1, -1, -1, dtype=np.uint32)
+        tokens = (bit_groups << shifts).sum(axis=-1)
+        if np.any(tokens >= self.config.codebook_size):
+            raise ValueError("decoded token index outside codebook")
+        dtype = np.uint8 if self.config.codebook_size <= 256 else np.uint16
+        return {
+            "schema": self.SCHEMA,
+            "fingerprint": header["fingerprint"],
+            "sample_rate": header["sample_rate"],
+            "n_fft": header["n_fft"],
+            "hop_length": header["hop_length"],
+            "original_samples": header["original_samples"],
+            "frames": frames,
+            "tokens": [row.astype(dtype) for row in tokens],
+        }
 
     def bitrate(self, packet: dict) -> dict[str, float]:
         """Report token payload rate and an explicit uncompressed header estimate."""
