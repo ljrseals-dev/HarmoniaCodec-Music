@@ -272,8 +272,11 @@ class ComplexRVQCodec:
         # Schema/config/fingerprint/sample-count metadata estimate; excludes
         # container overhead and any entropy coding.
         header_bits = (32 + 32 + 32 + 64 + 256)
+        serialized_bytes = len(self.serialize(packet))
         return {
             "duration_seconds": duration,
+            "serialized_bytes": float(serialized_bytes),
+            "serialized_bps": float(serialized_bytes * 8 / max(duration, 1e-12)),
             "payload_bits": float(payload_bits),
             "header_bits_estimate": float(header_bits),
             "payload_bps": float(payload_bits / max(duration, 1e-12)),
