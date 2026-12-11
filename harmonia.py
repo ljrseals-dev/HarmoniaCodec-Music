@@ -497,6 +497,8 @@ class HarmoniaCodec:
 
     def train_complex_rvq(self, recordings, config=None):
         cfg = config or ComplexRVQConfig(sample_rate=self.cfg.sr)
+        if cfg.sample_rate != self.cfg.sr:
+            raise ValueError("complex RVQ sample rate must match HarmoniaCodec config")
         self.complex_rvq = ComplexRVQCodec(cfg)
         return self.complex_rvq.fit(recordings)
 
