@@ -3,7 +3,7 @@
 ## Scope of this first implementation slice
 
 This branch adds an **opt-in complex-STFT reference path** in
-`complex_spectrum.py`. It carries both real and imaginary spectral
+`complex_spectrum.py`, wired into `HarmoniaCodec.encode/decode`. It carries both real and imaginary spectral
 components in an explicit float32 pair representation and reconstructs audio
 with inverse STFT. It does not replace, mutate, or silently enable the existing
 RVQ encoder/decoder.
@@ -61,6 +61,6 @@ magnitude-only metric.
 - The real/imaginary coefficient payload is not entropy-coded or quantized.
 - No trained weights are used.
 - No claim of compression efficiency or perceptual superiority is made.
-- This module is not yet wired into `HarmoniaCodec.encode/decode`; it is an
-  isolated reference API so the existing RVQ route remains untouched while
-  the first correctness oracle is reviewed.
+- The path is wired through `HarmoniaCodec.encode(audio, complex_spectrum=True)`.
+  The ordinary `encode(audio)` and `encode(audio, mode=...)` calls retain the
+  RVQ path. The new path is opt-in and uses no trained weights.
