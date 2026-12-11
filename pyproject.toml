@@ -17,4 +17,4 @@ audio = ["soundfile"]
 torch = ["torch", "torchaudio"]
 
 [tool.setuptools]
-py-modules = ["harmonia", "harmonia_neural", "harmonia_signalgen", "harmonia_synth", "harmonia_gate", "train_codec_ae", "train_synth"]
+py-modules = ["harmonia", "harmonia_neural", "harmonia_signalgen", "harmonia_synth", "harmonia_gate", "train_codec_ae", "train_synth", "complex_spectrum"]
