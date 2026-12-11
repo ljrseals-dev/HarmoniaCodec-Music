@@ -172,10 +172,8 @@ class ComplexSTFTRVQNN(nn.Module):
         width = max(1, (self.codebook_size - 1).bit_length())
         values = torch.stack(indices, dim=-1).detach().cpu().numpy().astype(np.uint32)
         flat = values.reshape(-1)
-        bits = np.unpackbits(np.zeros(0, dtype=np.uint8))  # typed empty array
-        packed_bits = np.zeros(flat.size * width, dtype=np.uint8)
-        for bit in range(width):
-            packed_bits[bit::width] = (flat >> (width - 1 - bit)) & 1
+        shifts = np.arange(width - 1, -1, -1, dtype=np.uint32)
+        packed_bits = ((flat[:, None] >> shifts) & 1).astype(np.uint8).reshape(-1)
         payload = np.packbits(packed_bits, bitorder="big").tobytes()
         header = {
             "schema": "harmonia-complex-rvq-packet-v1",
