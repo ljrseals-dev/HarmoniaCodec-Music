@@ -19,6 +19,7 @@ import argparse, math, os, pickle, struct, sys, time
 from dataclasses import dataclass
 import numpy as np
 from complex_spectrum import ComplexSpectrumCodec, ComplexSpectrumConfig
+from complex_rvq import ComplexRVQCodec, ComplexRVQConfig
 
 
 class Mode:
@@ -492,8 +493,33 @@ class HarmoniaCodec:
         self.escape = LosslessEscapeLayer()
         self.losses = LossBundle(self.cfg)
         self.otcfm = OTCFMRegularizer(self.cfg)
+        self.complex_rvq: ComplexRVQCodec | None = None
 
-    def encode(self, x, mode=Mode.GOOD, complex_spectrum=False):
+    def train_complex_rvq(self, recordings, config=None):
+        cfg = config or ComplexRVQConfig(sample_rate=self.cfg.sr)
+        if cfg.sample_rate != self.cfg.sr:
+            raise ValueError("complex RVQ sample rate must match HarmoniaCodec config")
+        self.complex_rvq = ComplexRVQCodec(cfg)
+        return self.complex_rvq.fit(recordings)
+
+    def load_complex_rvq(self, path):
+        self.complex_rvq = ComplexRVQCodec.load(path)
+        if self.complex_rvq.config.sample_rate != self.cfg.sr:
+            raise ValueError("complex RVQ sample rate does not match HarmoniaCodec config")
+        return self.complex_rvq
+
+    def encode(self, x, mode=Mode.GOOD, complex_spectrum=False, complex_rvq=False):
+        if complex_spectrum and complex_rvq:
+            raise ValueError("choose either complex_spectrum reference or complex_rvq")
+        if complex_rvq:
+            if self.complex_rvq is None:
+                raise RuntimeError("train or load complex RVQ before encoding")
+            t0 = time.perf_counter()
+            packet = self.complex_rvq.encode(x)
+            packet["mode"] = "complex_rvq"
+            packet["encode_ms"] = (time.perf_counter() - t0) * 1000.0
+            packet["rate"] = self.complex_rvq.bitrate(packet)
+            return packet
         # Explicit opt-in reference mode; default RVQ behavior is unchanged.
         if complex_spectrum:
             t0 = time.perf_counter()
@@ -535,6 +561,12 @@ class HarmoniaCodec:
     def decode(self, enc, n_samples=None):
         t0 = time.perf_counter()
         mode = enc.get("mode", Mode.GOOD)
+        if mode == "complex_rvq":
+            if self.complex_rvq is None:
+                raise RuntimeError("load/train matching complex RVQ codebooks before decoding")
+            y = self.complex_rvq.decode(enc)
+            enc["decode_ms"] = (time.perf_counter() - t0) * 1000.0
+            return y
         if mode == "complex_spectrum":
             reference = ComplexSpectrumCodec(ComplexSpectrumConfig(
                 sample_rate=int(enc["sample_rate"]),

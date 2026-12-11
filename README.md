@@ -157,3 +157,16 @@ Do not interpret “local-first” as “every optional workflow is offline.” 
 ## License
 
 MIT. See [LICENSE](LICENSE) and retain the existing contributor notice.
+
+
+## Phase-Coherence Complex Codec (opt-in)
+
+The Phase-Coherence pathway now includes complex STFT analysis, a trainable
+residual vector quantizer over joint real/imaginary spectral frames, packed
+checksummed token packets, inverse-STFT decoding, and a held-out benchmark
+utility. The original RVQ encoder remains the default. This is a research
+implementation; no trained codebooks or perceptual superiority claim are
+included.
+
+See [the full Phase-Coherence system guide](docs/PHASE-COHERENCE-SYSTEM.md)
+for training, serialization, bitrate accounting, and acceptance gates.
