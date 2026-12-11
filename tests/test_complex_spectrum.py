@@ -2,6 +2,7 @@ import unittest
 
 import numpy as np
 
+from harmonia import Config, HarmoniaCodec, Mode
 from complex_spectrum import (
     ComplexSpectrumCodec, ComplexSpectrumConfig, complex_spectral_metrics,
 )
@@ -43,6 +44,22 @@ class ComplexSpectrumTests(unittest.TestCase):
             self.codec.encode(np.array([0.0, np.nan], dtype=np.float32))
         with self.assertRaises(ValueError):
             self.codec.encode(np.zeros((2, 32), dtype=np.float32))
+
+    def test_harmonia_codec_opt_in_keeps_rvq_default(self):
+        cfg = Config(sr=24000, latent_dim=64, codebook_dim=64,
+                     codebook_size=8, n_stages=2, n_experts=2)
+        codec = HarmoniaCodec(cfg, seed=3)
+        packet = codec.encode(self.audio, complex_spectrum=True)
+        self.assertEqual(packet["mode"], "complex_spectrum")
+        decoded = codec.decode(packet)
+        self.assertEqual(decoded.shape, self.audio.shape)
+        self.assertLess(float(np.mean((decoded-self.audio)**2)), 1e-8)
+
+        # No opt-in flag means the existing RVQ mode and packet schema remain.
+        rvq_packet = codec.encode(self.audio, mode=Mode.GOOD)
+        self.assertEqual(rvq_packet["mode"], Mode.GOOD)
+        self.assertIn("tokens", rvq_packet)
+        self.assertNotIn("spectrum_ri", rvq_packet)
 
     def test_rejects_config_mismatch(self):
         encoded = self.codec.encode(self.audio)
