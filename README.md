@@ -170,3 +170,6 @@ included.
 
 See [the full Phase-Coherence system guide](docs/PHASE-COHERENCE-SYSTEM.md)
 for training, serialization, bitrate accounting, and acceptance gates.
+
+
+The learned Phase-Coherence RVQ training path is documented in [PHASE-COHERENCE-LEARNED-RVQ.md](docs/PHASE-COHERENCE-LEARNED-RVQ.md). It is opt-in, rights-gated, and does not replace the default RVQ.
