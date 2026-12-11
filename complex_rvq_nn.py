@@ -188,7 +188,7 @@ class ComplexSTFTRVQNN(nn.Module):
         }
         encoded_header = json.dumps(header, sort_keys=True,
                                     separators=(",", ":")).encode("utf-8")
-        return b"HCRVQ1\\x00" + struct.pack(">I", len(encoded_header)) + encoded_header + payload
+        return b"HCRVQ1\x00" + struct.pack(">I", len(encoded_header)) + encoded_header + payload
 
     @torch.no_grad()
     def decode_packet(self, packet, device=None):
@@ -200,7 +200,7 @@ class ComplexSTFTRVQNN(nn.Module):
 
         if not isinstance(packet, (bytes, bytearray)) or len(packet) < 11:
             raise ValueError("packet is truncated or not bytes")
-        if packet[:7] != b"HCRVQ1\\x00":
+        if packet[:7] != b"HCRVQ1\x00":
             raise ValueError("invalid packet magic")
         header_len = struct.unpack(">I", packet[7:11])[0]
         if header_len < 2 or 11 + header_len > len(packet):
