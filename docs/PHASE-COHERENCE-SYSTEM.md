@@ -75,7 +75,10 @@ python tools/benchmark_complex_rvq.py \
 The tool refuses overlapping train/evaluation paths and sample-rate mismatch.
 It records SHA-256 hashes for the source files, the configuration, held-out
 metrics, and bitrate. Stereo inputs are downmixed to mono. Resampling must be
-performed explicitly before running the benchmark.
+performed explicitly before running the benchmark. To build a rate-distortion
+curve over multiple configurations, add for example
+\`--sweep-stages 2 4 6 --sweep-codebook-sizes 64 128 256\`. Each point gets its
+own checkpoint and is evaluated on the same held-out split.
 
 ## Rate accounting
 
