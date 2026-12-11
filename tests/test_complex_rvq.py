@@ -40,6 +40,18 @@ class ComplexRVQTests(unittest.TestCase):
         self.assertGreater(rate["estimated_total_bps"], 0)
         self.assertGreater(rate["payload_bits"], 0)
 
+    def test_packed_bitstream_roundtrip_and_corruption_detection(self):
+        codec = ComplexRVQCodec(self.cfg)
+        codec.fit([self.train_audio])
+        packet = codec.encode(self.eval_audio)
+        blob = codec.serialize(packet)
+        restored_packet = codec.deserialize(blob)
+        self.assertTrue(np.allclose(codec.decode(restored_packet), codec.decode(packet)))
+        damaged = bytearray(blob)
+        damaged[-1] ^= 0x01
+        with self.assertRaises(ValueError):
+            codec.deserialize(bytes(damaged))
+
     def test_model_roundtrip_and_fingerprint_guard(self):
         codec = ComplexRVQCodec(self.cfg)
         codec.fit([self.train_audio])
